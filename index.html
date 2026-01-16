@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D Car Racing Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            overflow: hidden;
+            background: #000;
+            font-family: 'Arial', sans-serif;
+            touch-action: none;
+        }
+
+        #gameContainer {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #renderCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        /* LOBBY STYLE */
+        #lobby {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            color: white;
+            pointer-events: all;
+        }
+
+        #lobby h1 {
+            font-size: 64px;
+            margin-bottom: 10px;
+            color: #00ff00;
+            text-shadow: 0 0 20px rgba(0,255,0,0.5);
+        }
+
+        #lobby p {
+            font-size: 20px;
+            margin-bottom: 40px;
+            color: #ccc;
+        }
+
+        #startBtn {
+            background: #00ff00;
+            color: #000;
+            border: none;
+            padding: 20px 60px;
+            font-size: 32px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 0 #008800;
+            transition: all 0.1s;
+        }
+
+        #startBtn:active {
+            transform: translateY(5px);
+            box-shadow: 0 5px 0 #008800;
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+
+        #speed {
+            position: absolute;
+            top: 60px;
+            left: 20px;
+            color: #00ff00;
+            font-size: 24px;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+
+        #level {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            color: #ffff00;
+            font-size: 24px;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 40px;
+            pointer-events: all;
+        }
+
+        .control-btn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.25);
+            border: 5px solid rgba(255,255,255,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 50px;
+            color: white;
+            user-select: none;
+            touch-action: manipulation;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+
+        .control-btn.active {
+            background: rgba(100,255,100,0.6);
+            transform: scale(0.85);
+            border-color: #00ff00;
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            color: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            pointer-events: all;
+            z-index: 1000;
+            border: 3px solid #ff4444;
+        }
+
+        #gameOver h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            color: #ff4444;
+        }
+
+        #gameOver p {
+            font-size: 28px;
+            margin-bottom: 30px;
+        }
+
+        #restartBtn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 20px 50px;
+            font-size: 28px;
+            border-radius: 15px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        #restartBtn:active {
+            background: #45a049;
+            transform: scale(0.95);
+        }
+
+        #levelUp {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,215,0,0.9);
+            color: #000;
+            padding: 30px 60px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            pointer-events: none;
+            z-index: 999;
+            font-size: 36px;
+            font-weight: bold;
+            border: 4px solid #ffa500;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="renderCanvas"></canvas>
+        <div id="ui">
+            <div id="lobby">
+                <h1>SUPER RACER</h1>
+                <p>Use Left/Right to avoid obstacles!</p>
+                <button id="startBtn">START GAME</button>
+            </div>
+
+            <div id="score">Score: 0</div>
+            <div id="speed">Speed: 0 km/h</div>
+            <div id="level">Level: 1</div>
+            <div id="levelUp">LEVEL UP!</div>
+            <div id="controls">
+                <div class="control-btn" id="leftBtn">◄</div>
+                <div class="control-btn" id="rightBtn">►</div>
+            </div>
+            <div id="gameOver">
+                <h1>GAME OVER!</h1>
+                <p id="finalScore">Score: 0</p>
+                <p id="finalLevel">Level: 1</p>
+                <button id="restartBtn">RESTART</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer;
+        let playerCar, road, obstacles = [];
+        let obstaclePool = [];
+        let environment = {
+            trees: [],
+            buildings: [],
+            clouds: [],
+            mountains: [],
+            timeOfDay: 0
+        };
+        let gameState = {
+            running: false, // Start false for the lobby
+            score: 0,
+            level: 1,
+            speed: 0.45,
+            baseSpeed: 0.45,
+            maxSpeed: 2.5,
+            playerLane: 1,
+            targetLane: 1,
+            roadZ: 0,
+            spawnTimer: 0,
+            spawnDelay: 120,
+            levelUpScore: 100
+        };
+
+        const LANE_WIDTH = 4;
+        const lanes = [-LANE_WIDTH, 0, LANE_WIDTH];
+        const LANE_SWITCH_SPEED = 0.25;
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0xb0d4e8, 30, 120);
+            scene.background = new THREE.Color(0x87ceeb);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 12);
+            camera.lookAt(0, 0, 0);
+
+            const canvas = document.getElementById('renderCanvas');
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            directionalLight.position.set(10, 20, 10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.camera.left = -50;
+            directionalLight.shadow.camera.right = 50;
+            directionalLight.shadow.camera.top = 50;
+            directionalLight.shadow.camera.bottom = -50;
+            scene.add(directionalLight);
+
+            createRoad();
+            createEnvironment();
+            createPlayerCar();
+            preloadObstacles();
+            setupControls();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // --- CREATION FUNCTIONS ---
+        function createRoad() {
+            const roadGroup = new THREE.Group();
+            const roadGeometry = new THREE.PlaneGeometry(15, 200);
+            const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+            const roadMesh = new THREE.Mesh(roadGeometry, roadMaterial);
+            roadMesh.rotation.x = -Math.PI / 2;
+            roadMesh.position.z = -50;
+            roadMesh.receiveShadow = true;
+            roadGroup.add(roadMesh);
+
+            for (let i = -1; i <= 1; i++) {
+                if (i === 0) continue;
+                for (let z = 0; z < 20; z++) {
+                    const lineGeometry = new THREE.BoxGeometry(0.2, 0.1, 3);
+                    const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                    const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                    line.position.set(i * LANE_WIDTH, 0.05, -z * 10);
+                    roadGroup.add(line);
+                }
+            }
+
+            for (let side of [-1, 1]) {
+                const grassGeometry = new THREE.PlaneGeometry(10, 200);
+                const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x2d5016 });
+                const grass = new THREE.Mesh(grassGeometry, grassMaterial);
+                grass.rotation.x = -Math.PI / 2;
+                grass.position.x = side * 12.5;
+                grass.position.z = -50;
+                roadGroup.add(grass);
+            }
+            road = roadGroup;
+            scene.add(road);
+        }
+
+        function createEnvironment() {
+            for (let i = 0; i < 40; i++) {
+                const tree = createTree();
+                const side = Math.random() > 0.5 ? 1 : -1;
+                tree.position.set(side * (12 + Math.random() * 8), 0, -Math.random() * 100 - 10);
+                tree.userData.initialZ = tree.position.z;
+                environment.trees.push(tree);
+                scene.add(tree);
+            }
+            for (let i = 0; i < 20; i++) {
+                const building = createBuilding();
+                const side = Math.random() > 0.5 ? 1 : -1;
+                building.position.set(side * (22 + Math.random() * 10), 0, -Math.random() * 100 - 10);
+                building.userData.initialZ = building.position.z;
+                environment.buildings.push(building);
+                scene.add(building);
+            }
+            for (let i = 0; i < 15; i++) {
+                const mountain = createMountain();
+                const side = Math.random() > 0.5 ? 1 : -1;
+                mountain.position.set(side * (40 + Math.random() * 30), 0, -Math.random() * 150 - 50);
+                mountain.userData.initialZ = mountain.position.z;
+                environment.mountains.push(mountain);
+                scene.add(mountain);
+            }
+            for (let i = 0; i < 12; i++) {
+                const cloud = createCloud();
+                cloud.position.set((Math.random() - 0.5) * 100, 15 + Math.random() * 10, -Math.random() * 100 - 20);
+                cloud.userData.initialZ = cloud.position.z;
+                cloud.userData.driftSpeed = 0.01 + Math.random() * 0.02;
+                environment.clouds.push(cloud);
+                scene.add(cloud);
+            }
+        }
+
+        function createTree() {
+            const treeGroup = new THREE.Group();
+            const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.4, 3, 8);
+            const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x4a3728 });
+            const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+            trunk.position.y = 1.5;
+            trunk.castShadow = true;
+            treeGroup.add(trunk);
+            const foliageGeometry = new THREE.SphereGeometry(1.5, 8, 8);
+            const greenShade = 0x1a5c1a + Math.random() * 0x002200;
+            const foliageMaterial = new THREE.MeshStandardMaterial({ color: greenShade });
+            const foliage = new THREE.Mesh(foliageGeometry, foliageMaterial);
+            foliage.position.y = 3.5;
+            foliage.scale.y = 1.3;
+            foliage.castShadow = true;
+            treeGroup.add(foliage);
+            return treeGroup;
+        }
+
+        function createBuilding() {
+            const height = 8 + Math.random() * 12;
+            const width = 3 + Math.random() * 3;
+            const depth = 3 + Math.random() * 3;
+            const buildingGeometry = new THREE.BoxGeometry(width, height, depth);
+            const colors = [0x808080, 0x606060, 0x707070, 0x888888];
+            const buildingMaterial = new THREE.MeshStandardMaterial({ color: colors[Math.floor(Math.random() * colors.length)] });
+            const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+            building.position.y = height / 2;
+            building.castShadow = true;
+            building.receiveShadow = true;
+            const buildingGroup = new THREE.Group();
+            buildingGroup.add(building);
+            return buildingGroup;
+        }
+
+        function createMountain() {
+            const mountainGeometry = new THREE.ConeGeometry(8 + Math.random() * 5, 15 + Math.random() * 10, 6);
+            const mountainMaterial = new THREE.MeshStandardMaterial({ color: 0x4a5568, flatShading: true });
+            const mountain = new THREE.Mesh(mountainGeometry, mountainMaterial);
+            mountain.position.y = 0;
+            return mountain;
+        }
+
+        function createCloud() {
+            const cloudGroup = new THREE.Group();
+            const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
+            for (let i = 0; i < 3; i++) {
+                const puffGeometry = new THREE.SphereGeometry(1.5 + Math.random(), 6, 6);
+                const puff = new THREE.Mesh(puffGeometry, cloudMaterial);
+                puff.position.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1, (Math.random() - 0.5) * 2);
+                cloudGroup.add(puff);
+            }
+            return cloudGroup;
+        }
+
+        function createCarModel(color) {
+            const carGroup = new THREE.Group();
+            const bodyGeometry = new THREE.BoxGeometry(2, 1, 3.5);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ color });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.5;
+            body.castShadow = true;
+            carGroup.add(body);
+            const cabinGeometry = new THREE.BoxGeometry(1.8, 0.8, 2);
+            const cabinMaterial = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.7) });
+            const cabin = new THREE.Mesh(cabinGeometry, cabinMaterial);
+            cabin.position.y = 1.4;
+            cabin.position.z = color === 0xff0000 ? -0.3 : 0.3;
+            cabin.castShadow = true;
+            carGroup.add(cabin);
+            const wheelGeometry = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 16);
+            const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            const wheelPositions = [[-1.1, 0.4, 1.2], [1.1, 0.4, 1.2], [-1.1, 0.4, -1.2], [1.1, 0.4, -1.2]];
+            wheelPositions.forEach(pos => {
+                const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
+                wheel.rotation.z = Math.PI / 2;
+                wheel.position.set(...pos);
+                wheel.castShadow = true;
+                carGroup.add(wheel);
+            });
+            return carGroup;
+        }
+
+        function createPlayerCar() {
+            playerCar = createCarModel(0xff0000);
+            playerCar.position.set(0, 0, 5);
+            scene.add(playerCar);
+        }
+
+        function preloadObstacles() {
+            const colors = [0x0000ff, 0x00ff00, 0xffff00, 0xff00ff, 0x00ffff];
+            for (let i = 0; i < 10; i++) {
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const car = createCarModel(color);
+                car.visible = false;
+                obstaclePool.push(car);
+                scene.add(car);
+            }
+        }
+
+        function getObstacleFromPool() {
+            for (let car of obstaclePool) {
+                if (!car.visible) return car;
+            }
+            return null;
+        }
+
+        function spawnObstacle() {
+            const car = getObstacleFromPool();
+            if (!car) return;
+            const lane = Math.floor(Math.random() * 3);
+            car.position.set(lanes[lane], 0, -50);
+            car.visible = true;
+            car.userData = { lane };
+            obstacles.push(car);
+        }
+
+        // --- GAME LOGIC ---
+        function setupControls() {
+            const leftBtn = document.getElementById('leftBtn');
+            const rightBtn = document.getElementById('rightBtn');
+
+            function moveLeft() {
+                if (gameState.targetLane > 0) gameState.targetLane--;
+                leftBtn.classList.add('active');
+                setTimeout(() => leftBtn.classList.remove('active'), 100);
+            }
+            function moveRight() {
+                if (gameState.targetLane < 2) gameState.targetLane++;
+                rightBtn.classList.add('active');
+                setTimeout(() => rightBtn.classList.remove('active'), 100);
+            }
+
+            leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); moveLeft(); }, { passive: false });
+            rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); moveRight(); }, { passive: false });
+            leftBtn.addEventListener('click', moveLeft);
+            rightBtn.addEventListener('click', moveRight);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft') moveLeft();
+                if (e.key === 'ArrowRight') moveRight();
+            });
+
+            document.getElementById('restartBtn').addEventListener('click', restartGame);
+            
+            // Lobby start button
+            const startBtn = document.getElementById('startBtn');
+            const lobby = document.getElementById('lobby');
+            startBtn.addEventListener('click', () => {
+                lobby.style.display = 'none';
+                gameState.running = true;
+            });
+        }
+
+        function updateGame() {
+            // Environment parallax always moves slightly for visual effect
+            const currentSpeed = gameState.running ? gameState.speed : 0.05;
+            updateEnvironment(currentSpeed);
+            
+            // Move road
+            gameState.roadZ += currentSpeed;
+            road.position.z = (gameState.roadZ % 10);
+
+            if (!gameState.running) return;
+
+            // Level up system
+            if (gameState.score >= gameState.levelUpScore) {
+                gameState.level++;
+                gameState.levelUpScore += 100;
+                gameState.speed = Math.min(gameState.speed + 0.2, gameState.maxSpeed);
+                gameState.spawnDelay = Math.max(60, gameState.spawnDelay - 10);
+                showLevelUp();
+            }
+
+            // Smooth lane switching
+            const targetX = lanes[gameState.targetLane];
+            playerCar.position.x += (targetX - playerCar.position.x) * LANE_SWITCH_SPEED;
+
+            // Camera follow
+            camera.position.x += (playerCar.position.x - camera.position.x) * 0.1;
+
+            // Spawn
+            gameState.spawnTimer++;
+            if (gameState.spawnTimer >= gameState.spawnDelay) {
+                spawnObstacle();
+                gameState.spawnTimer = 0;
+            }
+
+            // Obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obs = obstacles[i];
+                obs.position.z += gameState.speed;
+                if (Math.abs(obs.position.z - playerCar.position.z) < 2.5 && Math.abs(obs.position.x - playerCar.position.x) < 1.0) {
+                    gameOver();
+                }
+                if (obs.position.z > 10) {
+                    obs.visible = false;
+                    obstacles.splice(i, 1);
+                    gameState.score += 10;
+                }
+            }
+
+            document.getElementById('score').textContent = `Score: ${gameState.score}`;
+            document.getElementById('speed').textContent = `Speed: ${Math.round(gameState.speed * 100)} km/h`;
+            document.getElementById('level').textContent = `Level: ${gameState.level}`;
+        }
+
+        function updateEnvironment(speed) {
+            environment.timeOfDay += 0.0002;
+            const dayNightCycle = Math.sin(environment.timeOfDay);
+            const skyColor = new THREE.Color().setHSL(0.55 + dayNightCycle * 0.1, 0.5, 0.65 + dayNightCycle * 0.15);
+            scene.background = skyColor;
+            scene.fog.color = skyColor;
+
+            environment.trees.forEach(tree => {
+                tree.position.z += speed;
+                if (tree.position.z > 20) tree.position.z = tree.userData.initialZ;
+            });
+            environment.buildings.forEach(building => {
+                building.position.z += speed * 0.8;
+                if (building.position.z > 20) building.position.z = building.userData.initialZ;
+            });
+            environment.mountains.forEach(mountain => {
+                mountain.position.z += speed * 0.3;
+                if (mountain.position.z > 50) mountain.position.z = mountain.userData.initialZ;
+            });
+            environment.clouds.forEach(cloud => {
+                cloud.position.z += speed * 0.5;
+                cloud.position.x += cloud.userData.driftSpeed;
+                if (cloud.position.z > 20) cloud.position.z = cloud.userData.initialZ;
+            });
+        }
+
+        function showLevelUp() {
+            const div = document.getElementById('levelUp');
+            div.textContent = `LEVEL ${gameState.level}!`;
+            div.style.display = 'block';
+            setTimeout(() => { div.style.display = 'none'; }, 1500);
+        }
+
+        function gameOver() {
+            gameState.running = false;
+            document.getElementById('finalScore').textContent = `Score: ${gameState.score}`;
+            document.getElementById('finalLevel').textContent = `Level: ${gameState.level}`;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function restartGame() {
+            obstacles.forEach(obs => obs.visible = false);
+            obstacles = [];
+            gameState.score = 0;
+            gameState.level = 1;
+            gameState.speed = 0.45;
+            gameState.spawnDelay = 120;
+            gameState.targetLane = 1;
+            playerCar.position.set(0, 0, 5);
+            document.getElementById('gameOver').style.display = 'none';
+            gameState.running = true;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updateGame();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>
